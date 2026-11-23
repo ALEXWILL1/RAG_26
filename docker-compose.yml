@@ -11,6 +11,7 @@ services:
     volumes:
       - chat_data:/data
       - chroma_data:/app/db_loker
+      - ./ai/data:/app/data
     deploy:
       resources:
         limits:
