@@ -1,16 +1,201 @@
+import hashlib
+import re
 import pandas as pd
-def get_clean_data(file_csv):
 
+HEADER = re.compile(
+    r"(?:Lihat semua lowongan kerja)?\s*Lokasi(?P<lokasi>.*?)Industri(?P<industri>.*?)"
+    r"Jenis pekerjaan(?P<tipe>.*?)Gaji(?P<gaji>.*?)Diposting\s*(?P<posting>.*?)"
+    r"(?:Pelamar[^L]*?)?Lamaran Cepat\s*Simpan(?P<isi>.*)", re.S)
+CUT_MARKERS = ["Pertanyaan dari perusahaan",
+    "Profil perusahaan",
+    "Selengkapnya tentang perusahaan ini",
+    "Apa yang bisa saya dapatkan sebagai",
+    "Laporkan iklan lowongan ini",
+    "Laporkan lowongan kerja",
+    "Hati-hatiJangan berikan",
+    "Jelajahi Saran Karier"]
+
+
+# --------------------------------------------------------------------------- #
+# JobStreet (tidak dipakai sekarang, disimpan kalau nanti dibutuhkan lagi)
+# --------------------------------------------------------------------------- #
+def parse_text0(t: str):
+    m = HEADER.search(t)
+    if not m:
+        return None
+    isi = m.group("isi")
+    isi = re.sub(
+        r"(?:Bagaimana Anda cocok|Info kecocokan keterampilan).*?(?:selengkapnya|Tampilkan semua)[\u2060\xa0\s]*",
+        "",
+        isi,
+        flags=re.S
+    )
+    cuts = [isi.find(x) for x in CUT_MARKERS if x in isi]
+    if cuts:
+        isi = isi[:min(cuts)]
+    isi = re.sub(r"[\u2060\xa0]", " ", isi)
+    isi = re.sub(r"\s+", " ", isi).strip()
+    gaji = m.group("gaji").strip()
+    return {
+        "Industri": m.group("industri").strip(),
+        "Gaji": None if "tidak ditampilkan" in gaji else gaji,
+        "Deskripsi_lengkap": isi,
+    }
+
+
+def deep_clean_deskripsi(teks):
+    if not isinstance(teks, str):
+        return teks
+
+    emoji_pattern = re.compile(
+        "["
+        "\U0001f600-\U0001f64f"
+        "\U0001f300-\U0001f5ff"
+        "\U0001f680-\U0001f6ff"
+        "\U0001f900-\U0001f9ff"
+        "\u2600-\u26ff"
+        "\u2700-\u27bf"
+        "]+", flags=re.UNICODE)
+    teks = emoji_pattern.sub(r'', teks)
+
+    teks = re.sub(r'([a-z])([A-Z])', r'\1. \2', teks)
+
+    teks = re.sub(r'\.([a-zA-Z])', r'. \1', teks)
+    teks = re.sub(r':([a-zA-Z])', r': \1', teks)
+
+    teks = re.sub(r'\s+', ' ', teks).strip()
+    return teks
+
+
+def get_clean_jobstreet(file_csv):
     df = pd.read_csv(file_csv)
-    df_bersih = df[['data', 'data2', 'data3', 'data9', 'item_page_link', 'text_0']].copy()
-    df_bersih.columns = ['Posisi', 'Perusahaan', 'Lokasi', 'Tipe_Kerja', 'URL', 'Deskripsi_lengkap']
-    
 
-    df_bersih = df_bersih.dropna()
-    
+    df_bersih = df[['data', 'data2', 'data3', 'data9', 'item_page_link', 'text_0']].copy()
+    df_bersih.columns = ['Posisi', 'Perusahaan', 'Lokasi', 'Tipe_Kerja', 'URL', 'teks_mentah']
+    df_bersih = df_bersih.dropna(subset=['Posisi', 'teks_mentah'])
+
+    parsed = df_bersih["teks_mentah"].map(parse_text0)
+    gagal = parsed.isna().sum()
+    if gagal:
+        print(f"PERINGATAN: {gagal} baris gagal di-parse, dibuang")
+
+    df_bersih = df_bersih[parsed.notna()].copy()
+    df_bersih = df_bersih.join(pd.DataFrame(list(parsed.dropna()), index=df_bersih.index))
+
+    df_bersih["Job_ID"] = df_bersih["URL"].str.extract(r"/job/(\d+)")[0]
+    df_bersih["URL"] = "https://id.jobstreet.com/id/job/" + df_bersih["Job_ID"]
+
+    df_bersih = df_bersih.dropna(subset=["Job_ID"]).drop_duplicates("Job_ID")
+    df_bersih = df_bersih.drop(columns=["teks_mentah"])
+
+    df_bersih["Deskripsi_lengkap"] = df_bersih["Deskripsi_lengkap"].apply(deep_clean_deskripsi)
+
     return df_bersih
 
+
+# --------------------------------------------------------------------------- #
+# loker.id
+# --------------------------------------------------------------------------- #
+def _col(df, nama):
+    if nama in df.columns:
+        return df[nama].fillna("").astype(str).str.strip()
+    return pd.Series([""] * len(df), index=df.index)
+
+
+def _slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-")
+
+
+def _peta_link(df):
+    """Pasangkan link ke baris lewat slug di URL (posisi-perusahaan-lokasi)."""
+    peta = {}
+    if "item_page_link" not in df.columns:
+        return peta
+    for l in df["item_page_link"].dropna().astype(str).str.strip().unique():
+        if not l.endswith(".html"):
+            continue
+        s = l.rsplit("/", 1)[-1][:-5]
+        peta[s] = l
+        peta[re.sub(r"-\d+$", "", s)] = l  # buang akhiran -2, -3 dst
+    return peta
+
+
+def get_clean_lokerid(file_csv):
+    df = pd.read_csv(file_csv)
+    # baris iklan/sponsor tidak punya kolom bidang (name2), formatnya beda
+    df = df[_col(df, "name2") != ""].copy()
+    peta = _peta_link(df)
+
+    posisi = _col(df, "name")
+    lokasi = _col(df, "data")
+    perusahaan = _col(df, "data2")
+    bidang = _col(df, "name2")
+    level = _col(df, "data3")
+    pengalaman = _col(df, "data4")
+    # beberapa baris tidak punya kolom bidang, sehingga isinya bergeser satu kolom
+    # (name2 berisi level, data3 berisi pengalaman). Betulkan dengan mengenali isinya.
+    geser = level.str.contains(r"tahun|fresh", case=False, regex=True)
+    bidang = bidang.where(~geser, "")
+    level, pengalaman = (
+        _col(df, "name2").where(geser, level),
+        _col(df, "data3").where(geser, pengalaman),
+    )
+    tipe = _col(df, "data7")
+    gaji_raw = _col(df, "data9")
+
+    def susun(i):
+        b = [f"{posisi[i]} di {perusahaan[i]}, lokasi {lokasi[i]}."]
+        if bidang[i]:
+            b.append(f"Bidang: {bidang[i]}.")
+        if level[i]:
+            b.append(f"Level: {level[i]}.")
+        if pengalaman[i]:
+            b.append(f"Pengalaman: {pengalaman[i]}.")
+        if tipe[i]:
+            b.append(f"Tipe kerja: {tipe[i]}.")
+        if gaji_raw[i] and "dirahasiakan" not in gaji_raw[i].lower():
+            b.append(f"Gaji: {gaji_raw[i]}.")
+        return " ".join(b)
+
+    out = pd.DataFrame({
+        "Posisi": posisi,
+        "Perusahaan": perusahaan,
+        "Lokasi": lokasi,
+        "Tipe_Kerja": tipe,
+        "Industri": bidang,
+        "Gaji": [None if (not g or "dirahasiakan" in g.lower()) else g for g in gaji_raw],
+        # link dipasangkan lewat slug; kosong kalau lowongan tidak punya link
+        "URL": [
+            peta.get(_slug(f"{p} {c} {l}"), "")
+            for p, c, l in zip(posisi, perusahaan, lokasi)
+        ],
+    }, index=df.index)
+    out["Deskripsi_lengkap"] = [susun(i) for i in df.index]
+    out = out[out["Posisi"] != ""].copy()
+    out["Job_ID"] = [
+        hashlib.md5(f"{p}|{c}|{l}".encode()).hexdigest()[:10]
+        for p, c, l in zip(out["Posisi"], out["Perusahaan"], out["Lokasi"])
+    ]
+    out = out.drop_duplicates("Job_ID")
+    return out[["Job_ID", "Posisi", "Perusahaan", "Lokasi", "Tipe_Kerja",
+                "Deskripsi_lengkap", "Industri", "Gaji", "URL"]]
+
+
+# --------------------------------------------------------------------------- #
+# Pintu masuk: mengenali format CSV dari nama kolomnya
+# --------------------------------------------------------------------------- #
+def get_clean_data(file_csv):
+    cols = set(pd.read_csv(file_csv, nrows=0).columns)
+    if {"text_0", "item_page_link"} <= cols:
+        return get_clean_jobstreet(file_csv)
+    if {"name", "name2", "data", "data2", "data9"} <= cols:
+        return get_clean_lokerid(file_csv)
+    raise ValueError(f"Format CSV tidak dikenali: {sorted(cols)[:8]}")
+
+
 if __name__ == "__main__":
-    file_path = 'id-jobstreet-com-2026-10-05-2.csv'
-    df_test =  get_clean_data(file_path)
-    print(df_test.head(10))
+    import sys
+    path = sys.argv[1] if len(sys.argv) > 1 else "data/lokerid.csv"
+    df_test = get_clean_data(path)
+    print(df_test.head(10).to_string())
+    print(f"Total {len(df_test)} lowongan, {(df_test['URL'] != '').sum()} punya link")
