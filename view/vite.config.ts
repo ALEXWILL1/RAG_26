@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [react()],
         server: {
+            allowedHosts: ["karierai.my.id", "www.karierai.my.id"],
             proxy: {
                 "/api": {
                     target: env.VITE_API_PROXY_TARGET || "http://localhost:8000",
