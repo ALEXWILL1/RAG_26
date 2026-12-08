@@ -3,7 +3,7 @@ services:
     build: ./ai
     container_name: rag_backend
     restart: unless-stopped
-    env_file: ./ai/.env
+    env_file: "${RAG_ENV_FILE:-./ai/.env}"
     environment:
       SQLITE_PATH: /data/chat_history.db
     ports:
