@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import {
+    ArrowLeft,
     ArrowRight,
     ArrowUp,
     ArrowUpRight,
@@ -182,6 +183,7 @@ function Auth({
 
   return (
     <main className="auth-page tk-auth">
+      <div className="tk-grain" aria-hidden="true" />
       <BackgroundDecor />
 
       <section className="tk-auth-art">
@@ -192,10 +194,24 @@ function Auth({
         >
           <Brand />
         </Link>
-        <h1 className="tk-welcome-left">
-          <span>Selamat</span>
-          <span>datang.</span>
-        </h1>
+        <div className="tk-auth-copy">
+          <span className="eyebrow-pill">
+            {register ? "AKUN BARU" : "RUANG KERJA AI"}
+          </span>
+          <h1 className="tk-welcome-left">
+            <span>{register ? "Mulai langkah" : "Selamat"}</span>
+            <em>{register ? "kariermu." : "datang."}</em>
+          </h1>
+          <p className="tk-auth-sub">
+            {register
+              ? "Buka akses ke pencarian lowongan berbasis data, evaluasi CV ATS, dan simulasi wawancara."
+              : "Lanjutkan percakapan pencarian lowongan dan riwayat konsultasi kariermu."}
+          </p>
+        </div>
+        <Link to="/" className="auth-art-back">
+          <ArrowLeft size={15} strokeWidth={1.7} aria-hidden="true" />
+          Kembali ke beranda
+        </Link>
       </section>
 
       <section className="auth-form-section">
@@ -210,11 +226,12 @@ function Auth({
           onClick={toggleTheme}
         >
           {theme === "light"
-            ? <Moon size={20} aria-hidden="true" />
-            : <Sun size={20} aria-hidden="true" />}
+            ? <Moon size={19} strokeWidth={1.65} aria-hidden="true" />
+            : <Sun size={19} strokeWidth={1.65} aria-hidden="true" />}
         </button>
 
-        <div className="auth-form-wrap">
+        <div className="bezel-shell auth-bezel">
+        <div className="bezel-core auth-form-wrap">
           <div className="auth-mobile-brand">
             <Link
               to="/"
@@ -345,7 +362,7 @@ function Auth({
 
             <button
               type="submit"
-              className="primary auth-submit"
+              className="cta-pill auth-submit"
               disabled={busy}
             >
               {busy ? (
@@ -356,8 +373,10 @@ function Auth({
                 />
               ) : (
                 <>
-                  {register ? "Buat akun" : "Masuk"}
-                  <ArrowRight size={18} aria-hidden="true" />
+                  <span>{register ? "Buat akun" : "Masuk"}</span>
+                  <span className="cta-pill-chip" aria-hidden="true">
+                    <ArrowRight size={15} strokeWidth={1.8} />
+                  </span>
                 </>
               )}
             </button>
@@ -378,6 +397,7 @@ function Auth({
               {register ? "Masuk" : "Daftar"}
             </button>
           </p>
+        </div>
         </div>
       </section>
     </main>
@@ -1537,8 +1557,9 @@ export default function App() {
                             </div>
                         )}
 
+                        <div className="bezel-shell bezel-shell-composer">
                         <form
-                            className={`composer ${
+                            className={`bezel-core composer ${
                                 quota?.blocked
                                     ? "composer-locked"
                                     : ""
@@ -1610,6 +1631,7 @@ export default function App() {
                                 </div>
                             </div>
                         </form>
+                        </div>
 
                         <p className="composer-disclaimer">
                             TemuKerja dapat keliru. Periksa

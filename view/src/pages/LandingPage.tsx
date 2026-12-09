@@ -1,18 +1,23 @@
+import { useEffect, useState } from "react";
 import {
     ArrowRight,
     ArrowUpRight,
     BriefcaseBusiness,
+    Check,
     Compass,
+    Database,
     ExternalLink,
     FileText,
     MessageSquare,
     Moon,
-    ShieldCheck,
+    Search,
     Sparkles,
     Sun,
+    Zap,
 } from "lucide-react";
 
 import { BackgroundDecor, Brand } from "../components/common/BrandDecor";
+import { useScrollReveal } from "../hooks/useScrollReveal";
 import { Link, useRouter } from "../router";
 import type { User } from "../services/ragApi";
 
@@ -23,73 +28,81 @@ interface LandingPageProps {
     onTryPrompt: (prompt: string) => void;
 }
 
-const FEATURES = [
+const PREVIEW_SCENARIOS = [
     {
-        icon: BriefcaseBusiness,
-        title: "Pencarian lowongan berbasis data",
-        description:
-            "Rekomendasi posisi diambil langsung dari kumpulan lowongan kerja terindeks lengkap dengan tautan sumber aslinya.",
+        id: "loker",
+        label: "Lowongan Drafter",
+        userText: "Cari lowongan drafter di Jakarta yang cocok untuk fresh graduate.",
+        reply:
+            "Ini dua posisi drafter di Jakarta yang paling relevan dari indeks lowongan saat ini. Cek detail kualifikasi dan lamar lewat tautan sumbernya:",
+        sources: [
+            {
+                posisi: "Junior CAD Drafter",
+                perusahaan: "PT Konstruksi Nusantara",
+                lokasi: "Jakarta Selatan",
+            },
+            {
+                posisi: "Architectural Drafter",
+                perusahaan: "Studio Ruang Karya",
+                lokasi: "Jakarta Pusat",
+            },
+        ],
     },
     {
-        icon: Compass,
-        title: "Arah & rencana karier",
-        description:
-            "Diskusikan jurusan, pengalaman, atau target peranmu untuk menyusun langkah transisi karier yang realistis.",
+        id: "cv",
+        label: "Review CV ATS",
+        userText: "Bagaimana merapikan CV lulusan teknik sipil agar lolos skrining ATS?",
+        reply:
+            "Pakai satu kolom tanpa tabel rumit, tulis ringkasan 2 baris sesuai posisi incaran, lalu cantumkan perangkat lunak seperti AutoCAD, SAP2000, atau RAB dalam poin hasil kerja yang terukur.",
+        sources: [],
     },
     {
-        icon: FileText,
-        title: "Evaluasi CV ATS-friendly",
-        description:
-            "Rapikan struktur pengalaman, ringkasan profil, dan kata kunci agar lebih mudah terbaca oleh perekrut maupun sistem ATS.",
+        id: "interview",
+        label: "Latihan Interview",
+        userText: "Bantu aku latihan menjawab pertanyaan pengalaman proyek saat interview engineer.",
+        reply:
+            "Gunakan pola STAR singkat: sebutkan lingkup proyek, peran spesifikmu, kendala teknis yang muncul, dan hasil akhirnya dalam 60–90 detik. Mau kita mulai dari pertanyaan pertama?",
+        sources: [],
     },
-    {
-        icon: MessageSquare,
-        title: "Simulasi interview & riwayat",
-        description:
-            "Latih jawaban pertanyaan wawancara teknis maupun HR dengan seluruh riwayat percakapan yang tersimpan rapi.",
-    },
-];
+] as const;
 
-const STEPS = [
+const WORKFLOW_STEPS = [
     {
-        number: "01",
-        title: "Buat akun dalam hitungan detik",
-        description:
-            "Daftar gratis dengan email aktif untuk membuka ruang kerja pribadi dan menyimpan riwayat konsultasimu.",
+        code: "01",
+        title: "Daftar dengan email aktif",
+        body: "Buat akun pribadi untuk menyimpan seluruh percakapan pencarian kerjamu di satu tempat.",
     },
     {
-        number: "02",
-        title: "Ceritakan kebutuhan kariermu",
-        description:
-            "Tulis posisi incaran, kota, atau pertanyaan soal CV dan wawancara dengan bahasa sehari-hari.",
+        code: "02",
+        title: "Tulis posisi, kota, atau kendala karier",
+        body: "Tanyakan lowongan spesifik, perbaikan CV ATS, atau simulasi jawaban wawancara dalam bahasa sehari-hari.",
     },
     {
-        number: "03",
-        title: "Tinjau saran & sumber lowongan",
-        description:
-            "Dapatkan ringkasan yang to-the-point beserta kartu tautan lowongan untuk langsung melamar.",
+        code: "03",
+        title: "Buka sumber lowongan langsung",
+        body: "Tinjau ringkasan singkat dari asisten lalu klik kartu sumber untuk mengecek persyaratan asli.",
     },
 ];
 
 const SAMPLE_PROMPTS = [
     {
         icon: BriefcaseBusiness,
-        title: "Temukan lowongan",
+        title: "Cari lowongan spesifik",
         text: "Cari lowongan drafter di Jakarta",
     },
     {
         icon: Compass,
-        title: "Rencanakan karier",
+        title: "Susun arah karier",
         text: "Aku lulusan teknik sipil. Bagaimana memulai karierku?",
     },
     {
         icon: FileText,
-        title: "Rapikan CV",
+        title: "Perbaiki CV ATS",
         text: "Bagaimana membuat CV yang ATS friendly?",
     },
     {
         icon: MessageSquare,
-        title: "Siapkan interview",
+        title: "Latihan wawancara",
         text: "Bantu aku berlatih interview untuk posisi engineer",
     },
 ];
@@ -101,6 +114,29 @@ export default function LandingPage({
     onTryPrompt,
 }: LandingPageProps) {
     const { navigate } = useRouter();
+    const pageRef = useScrollReveal<HTMLDivElement>();
+    const [activeScenarioId, setActiveScenarioId] = useState<string>("loker");
+    const [navOpen, setNavOpen] = useState(false);
+
+    const activeScenario =
+        PREVIEW_SCENARIOS.find(s => s.id === activeScenarioId) ??
+        PREVIEW_SCENARIOS[0];
+
+    useEffect(() => {
+        if (!navOpen) return;
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") setNavOpen(false);
+        };
+
+        document.body.style.overflow = "hidden";
+        window.addEventListener("keydown", onKeyDown);
+
+        return () => {
+            document.body.style.overflow = "";
+            window.removeEventListener("keydown", onKeyDown);
+        };
+    }, [navOpen]);
 
     function handlePromptClick(prompt: string) {
         onTryPrompt(prompt);
@@ -108,31 +144,31 @@ export default function LandingPage({
     }
 
     return (
-        <div className="landing-page">
+        <div ref={pageRef} className="landing-page">
+            <div className="tk-grain" aria-hidden="true" />
+
             <a href="#konten-utama" className="skip-link">
                 Lewati ke konten utama
             </a>
 
-            <header className="landing-header">
-                <div className="landing-container landing-header-inner">
+            <header className="island-nav-shell">
+                <div className="island-nav">
                     <Link
                         to="/"
                         className="brand-link"
                         aria-label="Beranda TemuKerja AI"
+                        onClick={() => setNavOpen(false)}
                     >
                         <Brand />
                     </Link>
 
-                    <nav
-                        className="landing-nav"
-                        aria-label="Navigasi utama"
-                    >
-                        <a href="#fitur">Fitur</a>
+                    <nav className="island-nav-links" aria-label="Navigasi utama">
+                        <a href="#kemampuan">Kemampuan</a>
                         <a href="#cara-kerja">Cara kerja</a>
-                        <a href="#contoh">Contoh prompt</a>
+                        <a href="#coba-tanya">Contoh tanya</a>
                     </nav>
 
-                    <div className="landing-header-actions">
+                    <div className="island-nav-actions">
                         <button
                             type="button"
                             className="icon-button theme-toggle"
@@ -144,336 +180,709 @@ export default function LandingPage({
                             onClick={toggleTheme}
                         >
                             {theme === "light" ? (
-                                <Moon size={19} aria-hidden="true" />
+                                <Moon
+                                    size={18}
+                                    strokeWidth={1.65}
+                                    aria-hidden="true"
+                                />
                             ) : (
-                                <Sun size={19} aria-hidden="true" />
+                                <Sun
+                                    size={18}
+                                    strokeWidth={1.65}
+                                    aria-hidden="true"
+                                />
                             )}
                         </button>
 
                         {user ? (
-                            <Link to="/chat" className="primary landing-cta-sm">
-                                Ruang kerja
-                                <ArrowRight size={16} aria-hidden="true" />
+                            <Link to="/chat" className="cta-pill cta-pill-sm">
+                                <span>Buka ruang kerja</span>
+                                <span className="cta-pill-chip" aria-hidden="true">
+                                    <ArrowUpRight size={14} strokeWidth={1.8} />
+                                </span>
                             </Link>
                         ) : (
                             <>
                                 <Link
                                     to="/login"
-                                    className="secondary landing-cta-sm"
+                                    className="island-text-link"
                                 >
                                     Masuk
                                 </Link>
                                 <Link
                                     to="/register"
-                                    className="primary landing-cta-sm"
+                                    className="cta-pill cta-pill-sm"
                                 >
-                                    Daftar
-                                    <ArrowRight size={16} aria-hidden="true" />
+                                    <span>Buat akun</span>
+                                    <span
+                                        className="cta-pill-chip"
+                                        aria-hidden="true"
+                                    >
+                                        <ArrowUpRight
+                                            size={14}
+                                            strokeWidth={1.8}
+                                        />
+                                    </span>
                                 </Link>
                             </>
                         )}
+
+                        <button
+                            type="button"
+                            className={`hamburger-btn ${navOpen ? "is-open" : ""}`}
+                            aria-label={navOpen ? "Tutup menu" : "Buka menu"}
+                            aria-expanded={navOpen}
+                            aria-controls="mobile-nav-drawer"
+                            onClick={() => setNavOpen(prev => !prev)}
+                        >
+                            <span />
+                            <span />
+                        </button>
                     </div>
                 </div>
             </header>
 
+            <div
+                id="mobile-nav-drawer"
+                className={`mobile-nav-overlay ${navOpen ? "is-open" : ""}`}
+                aria-hidden={!navOpen}
+            >
+                <nav className="mobile-nav-list" aria-label="Menu seluler">
+                    <a
+                        href="#kemampuan"
+                        tabIndex={navOpen ? 0 : -1}
+                        onClick={() => setNavOpen(false)}
+                    >
+                        Kemampuan
+                    </a>
+                    <a
+                        href="#cara-kerja"
+                        tabIndex={navOpen ? 0 : -1}
+                        onClick={() => setNavOpen(false)}
+                    >
+                        Cara kerja
+                    </a>
+                    <a
+                        href="#coba-tanya"
+                        tabIndex={navOpen ? 0 : -1}
+                        onClick={() => setNavOpen(false)}
+                    >
+                        Contoh tanya
+                    </a>
+                    <div className="mobile-nav-cta">
+                        {user ? (
+                            <Link
+                                to="/chat"
+                                className="cta-pill"
+                                tabIndex={navOpen ? 0 : -1}
+                                onClick={() => setNavOpen(false)}
+                            >
+                                <span>Buka ruang kerja</span>
+                                <span className="cta-pill-chip" aria-hidden="true">
+                                    <ArrowUpRight size={16} strokeWidth={1.8} />
+                                </span>
+                            </Link>
+                        ) : (
+                            <>
+                                <Link
+                                    to="/register"
+                                    className="cta-pill"
+                                    tabIndex={navOpen ? 0 : -1}
+                                    onClick={() => setNavOpen(false)}
+                                >
+                                    <span>Buat akun gratis</span>
+                                    <span
+                                        className="cta-pill-chip"
+                                        aria-hidden="true"
+                                    >
+                                        <ArrowUpRight
+                                            size={16}
+                                            strokeWidth={1.8}
+                                        />
+                                    </span>
+                                </Link>
+                                <Link
+                                    to="/login"
+                                    className="cta-ghost"
+                                    tabIndex={navOpen ? 0 : -1}
+                                    onClick={() => setNavOpen(false)}
+                                >
+                                    Masuk ke akun
+                                </Link>
+                            </>
+                        )}
+                    </div>
+                </nav>
+            </div>
+
             <main id="konten-utama">
-                <section className="landing-hero">
+                <section className="hero-stage" data-enter="true">
                     <BackgroundDecor />
 
-                    <div className="landing-container landing-hero-grid">
-                        <div className="landing-hero-copy">
-                            <span className="landing-badge">
-                                <Sparkles size={14} aria-hidden="true" />
-                                ASISTEN KARIER BERBASIS RAG
+                    <div className="landing-wrap hero-layout">
+                        <div className="hero-editorial">
+                            <span className="eyebrow-pill">
+                                <span className="eyebrow-dot" aria-hidden="true" />
+                                RAG LOWONGAN · 100 PESAN GRATIS PER SIKLUS
                             </span>
 
                             <h1>
-                                Langkah kariermu,
-                                <span>mulai lebih terarah.</span>
+                                Asisten lowongan AI
+                                <em>untuk cari kerja di Indonesia.</em>
                             </h1>
 
-                            <p className="landing-lead">
-                                Temukan lowongan yang relevan beserta sumber
-                                resminya, rapikan CV, dan siapkan wawancara
-                                dalam satu ruang percakapan yang hangat dan
-                                praktis.
+                            <p className="hero-lead">
+                                Cari posisi yang relevan langsung dari data
+                                lowongan terindeks beserta tautan aslinya,
+                                rapikan CV ATS, dan latih wawancara dalam satu
+                                ruang percakapan.
                             </p>
 
-                            <div className="landing-hero-actions">
+                            <div className="hero-actions">
                                 <Link
                                     to={user ? "/chat" : "/register"}
-                                    className="primary landing-hero-primary"
+                                    className="cta-pill"
                                 >
-                                    {user
-                                        ? "Buka ruang kerja"
-                                        : "Mulai gratis sekarang"}
-                                    <ArrowRight size={18} aria-hidden="true" />
+                                    <span>
+                                        {user
+                                            ? "Buka ruang kerja"
+                                            : "Buat akun gratis"}
+                                    </span>
+                                    <span className="cta-pill-chip" aria-hidden="true">
+                                        <ArrowUpRight
+                                            size={16}
+                                            strokeWidth={1.8}
+                                        />
+                                    </span>
                                 </Link>
 
                                 {!user && (
-                                    <Link
-                                        to="/login"
-                                        className="secondary landing-hero-secondary"
-                                    >
-                                        Sudah punya akun? Masuk
+                                    <Link to="/login" className="cta-ghost">
+                                        Masuk ke akun
                                     </Link>
                                 )}
                             </div>
-
-                            <div className="landing-trust">
-                                <span>
-                                    <ShieldCheck
-                                        size={15}
-                                        aria-hidden="true"
-                                    />
-                                    Rekomendasi disertai tautan sumber lowongan
-                                </span>
-                                <span>
-                                    <Sparkles size={15} aria-hidden="true" />
-                                    Gratis 100 pesan per siklus kuota
-                                </span>
-                            </div>
                         </div>
 
-                        <div
-                            className="landing-preview-card"
-                            aria-label="Pratinjau percakapan TemuKerja AI"
-                        >
-                            <div className="landing-preview-top">
-                                <span className="landing-preview-dot" />
-                                <span>TEMUKERJA / PRATINJAU RUANG KERJA</span>
-                            </div>
+                        <div className="bezel-shell hero-frame-shell">
+                            <div
+                                className="bezel-core hero-app-frame"
+                                aria-label="Pratinjau ruang kerja TemuKerja AI"
+                            >
+                                <div className="app-frame-bar">
+                                    <div className="app-frame-meta">
+                                        <span className="app-frame-dot" />
+                                        <span>TEMUKERJA / RUANG KERJA</span>
+                                    </div>
 
-                            <div className="landing-preview-body">
-                                <div className="landing-preview-user">
-                                    <span>Kamu</span>
-                                    <p>
-                                        Cari lowongan drafter di Jakarta yang
-                                        terbuka untuk fresh graduate.
-                                    </p>
+                                    <div
+                                        className="app-frame-tabs"
+                                        role="tablist"
+                                        aria-label="Skenario pratinjau"
+                                    >
+                                        {PREVIEW_SCENARIOS.map(item => (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={
+                                                    activeScenario.id === item.id
+                                                }
+                                                className={`app-frame-tab ${
+                                                    activeScenario.id === item.id
+                                                        ? "is-active"
+                                                        : ""
+                                                }`}
+                                                onClick={() =>
+                                                    setActiveScenarioId(item.id)
+                                                }
+                                            >
+                                                {item.label}
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
 
-                                <div className="landing-preview-ai">
-                                    <div className="message-logo">
-                                        <Sparkles size={16} aria-hidden="true" />
+                                <div className="app-frame-body" role="tabpanel">
+                                    <div className="preview-bubble-user">
+                                        <span className="preview-author">
+                                            Kamu
+                                        </span>
+                                        <p>{activeScenario.userText}</p>
                                     </div>
-                                    <div className="landing-preview-ai-content">
-                                        <strong>TemuKerja</strong>
-                                        <p>
-                                            Berikut posisi yang paling cocok
-                                            dari data lowongan saat ini. Cek
-                                            detail kualifikasi langsung lewat
-                                            tautan sumber di bawah:
-                                        </p>
 
-                                        <div className="source-card landing-preview-source">
-                                            <BriefcaseBusiness
-                                                size={17}
-                                                aria-hidden="true"
+                                    <div className="preview-bubble-ai">
+                                        <span
+                                            className="message-logo"
+                                            aria-hidden="true"
+                                        >
+                                            <Sparkles
+                                                size={16}
+                                                strokeWidth={1.65}
                                             />
-                                            <span>
-                                                <strong>
-                                                    Junior CAD Drafter
-                                                </strong>
-                                                <small>
-                                                    PT Konstruksi Nusantara ·
-                                                    Jakarta Selatan
-                                                </small>
-                                            </span>
-                                            <ExternalLink
-                                                size={14}
-                                                aria-hidden="true"
-                                            />
-                                        </div>
+                                        </span>
 
-                                        <div className="source-card landing-preview-source">
-                                            <BriefcaseBusiness
-                                                size={17}
-                                                aria-hidden="true"
-                                            />
-                                            <span>
-                                                <strong>
-                                                    Architectural Drafter
-                                                </strong>
-                                                <small>
-                                                    Studio Ruang Karya ·
-                                                    Jakarta Pusat
-                                                </small>
+                                        <div className="preview-ai-col">
+                                            <span className="preview-author">
+                                                TemuKerja
                                             </span>
-                                            <ExternalLink
-                                                size={14}
-                                                aria-hidden="true"
-                                            />
+                                            <p>{activeScenario.reply}</p>
+
+                                            {activeScenario.sources.length >
+                                                0 && (
+                                                <div className="preview-sources">
+                                                    <span className="source-label">
+                                                        SUMBER LOWONGAN
+                                                    </span>
+                                                    {activeScenario.sources.map(
+                                                        src => (
+                                                            <div
+                                                                key={src.posisi}
+                                                                className="source-card preview-source-item"
+                                                            >
+                                                                <BriefcaseBusiness
+                                                                    size={16}
+                                                                    strokeWidth={
+                                                                        1.65
+                                                                    }
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span>
+                                                                    <strong>
+                                                                        {
+                                                                            src.posisi
+                                                                        }
+                                                                    </strong>
+                                                                    <small>
+                                                                        {
+                                                                            src.perusahaan
+                                                                        }
+                                                                        {" · "}
+                                                                        {
+                                                                            src.lokasi
+                                                                        }
+                                                                    </small>
+                                                                </span>
+                                                                <ExternalLink
+                                                                    size={14}
+                                                                    strokeWidth={
+                                                                        1.65
+                                                                    }
+                                                                    aria-hidden="true"
+                                                                />
+                                                            </div>
+                                                        ),
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
+                                </div>
+
+                                <div className="app-frame-foot">
+                                    <span className="app-frame-hint">
+                                        <Sparkles
+                                            size={13}
+                                            strokeWidth={1.65}
+                                            aria-hidden="true"
+                                        />
+                                        Tautan berasal dari indeks lowongan
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="app-frame-try"
+                                        onClick={() =>
+                                            handlePromptClick(
+                                                activeScenario.userText,
+                                            )
+                                        }
+                                    >
+                                        Coba prompt ini
+                                        <ArrowRight
+                                            size={14}
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                <section id="fitur" className="landing-section">
-                    <div className="landing-container">
-                        <div className="landing-section-head">
-                            <span className="eyebrow landing-eyebrow">
-                                FITUR UTAMA
-                            </span>
+                <section id="kemampuan" className="landing-band">
+                    <div className="landing-wrap">
+                        <div className="band-head" data-reveal="">
+                            <span className="eyebrow-pill">KEMAMPUAN INTI</span>
                             <h2>
-                                Dirancang khusus untuk menemani pencarian
-                                kerjamu.
+                                Pencarian lowongan dan bimbingan karier
+                                <em>dalam satu sistem.</em>
                             </h2>
                             <p className="muted">
-                                Bukan sekadar chatbot umum—TemuKerja AI
-                                menggabungkan pencarian data lowongan dengan
-                                panduan karier yang ringkas.
+                                Setiap rekomendasi lowongan ditarik dari data
+                                terindeks sehingga nama posisi, lokasi, dan
+                                tautan sumber dapat langsung kamu periksa.
                             </p>
                         </div>
 
-                        <div className="landing-feature-grid">
-                            {FEATURES.map(feature => (
-                                <article
-                                    key={feature.title}
-                                    className="landing-feature-card"
-                                >
-                                    <span className="landing-feature-icon">
-                                        <feature.icon
-                                            size={20}
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <h3>{feature.title}</h3>
-                                    <p className="muted">
-                                        {feature.description}
-                                    </p>
-                                </article>
-                            ))}
+                        <div className="bento-grid">
+                            <article
+                                className="bezel-shell bento-span-7"
+                                data-reveal=""
+                            >
+                                <div className="bezel-core bento-card">
+                                    <div className="bento-copy">
+                                        <span className="bento-tag">
+                                            RETRIEVAL-AUGMENTED
+                                        </span>
+                                        <h3>
+                                            Menemukan lowongan dengan tautan
+                                            sumber asli
+                                        </h3>
+                                        <p className="muted">
+                                            Pertanyaanmu dicocokkan dengan
+                                            vektor deskripsi lowongan di
+                                            ChromaDB agar hasil tetap relevan
+                                            dan tidak mengarang tautan.
+                                        </p>
+                                    </div>
+
+                                    <div
+                                        className="rag-diagram"
+                                        aria-hidden="true"
+                                    >
+                                        <div className="rag-node">
+                                            <Search size={15} strokeWidth={1.65} />
+                                            <span>Pertanyaan</span>
+                                        </div>
+
+                                        <div className="rag-wire">
+                                            <i />
+                                        </div>
+
+                                        <div className="rag-node rag-node-hub">
+                                            <Database
+                                                size={16}
+                                                strokeWidth={1.65}
+                                            />
+                                            <span>Indeks RAG</span>
+                                        </div>
+
+                                        <div className="rag-wire">
+                                            <i />
+                                        </div>
+
+                                        <div className="rag-lanes">
+                                            <span>Posisi cocok</span>
+                                            <span>Lokasi & syarat</span>
+                                            <span>Tautan sumber</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+
+                            <article
+                                className="bezel-shell bento-span-5"
+                                data-reveal=""
+                            >
+                                <div className="bezel-core bento-card">
+                                    <div className="bento-copy">
+                                        <span className="bento-tag">
+                                            REVIEW CV
+                                        </span>
+                                        <h3>
+                                            Menyusun ulang CV agar terbaca ATS
+                                        </h3>
+                                        <p className="muted">
+                                            Rapikan poin pencapaian dan kata
+                                            kunci posisi tanpa mengubah fakta
+                                            pengalamanmu.
+                                        </p>
+                                    </div>
+
+                                    <ul
+                                        className="mini-checklist"
+                                        aria-hidden="true"
+                                    >
+                                        <li>
+                                            <span className="mini-check">
+                                                <Check
+                                                    size={12}
+                                                    strokeWidth={2.2}
+                                                />
+                                            </span>
+                                            Struktur satu kolom rapi
+                                        </li>
+                                        <li>
+                                            <span className="mini-check">
+                                                <Check
+                                                    size={12}
+                                                    strokeWidth={2.2}
+                                                />
+                                            </span>
+                                            Kata kunci peran terpetakan
+                                        </li>
+                                        <li>
+                                            <span className="mini-check">
+                                                <Check
+                                                    size={12}
+                                                    strokeWidth={2.2}
+                                                />
+                                            </span>
+                                            Poin pengalaman ringkas & terukur
+                                        </li>
+                                    </ul>
+                                </div>
+                            </article>
+
+                            <article
+                                className="bezel-shell bento-span-5"
+                                data-reveal=""
+                            >
+                                <div className="bezel-core bento-card">
+                                    <div className="bento-copy">
+                                        <span className="bento-tag">
+                                            INTERVIEW & ARAH KARIER
+                                        </span>
+                                        <h3>
+                                            Melatih jawaban wawancara sesuai
+                                            bidang
+                                        </h3>
+                                        <p className="muted">
+                                            Simulasikan tanya jawab HR maupun
+                                            teknis dan bangun peta belajar dari
+                                            latar pendidikanmu.
+                                        </p>
+                                    </div>
+
+                                    <div
+                                        className="mini-thread"
+                                        aria-hidden="true"
+                                    >
+                                        <div className="mini-thread-q">
+                                            “Ceritakan proyek terberatmu saat
+                                            kuliah.”
+                                        </div>
+                                        <div className="mini-thread-a">
+                                            <span>Saran pola STAR</span>
+                                            <small>
+                                                Fokus pada peranmu, kendala
+                                                utama, dan hasil terukur dalam
+                                                60 detik.
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+
+                            <article
+                                className="bezel-shell bento-span-7"
+                                data-reveal=""
+                            >
+                                <div className="bezel-core bento-card bento-card-split">
+                                    <div className="bento-copy">
+                                        <span className="bento-tag">
+                                            RUANG KERJA PRIBADI
+                                        </span>
+                                        <h3>
+                                            Riwayat tersimpan dan kuota pesan
+                                            transparan
+                                        </h3>
+                                        <p className="muted">
+                                            Cari ulang diskusi lama, ubah judul
+                                            topik, dan pantau sisa 100 pesan per
+                                            siklus dengan pengisian ulang
+                                            otomatis dalam 10 menit.
+                                        </p>
+                                    </div>
+
+                                    <div
+                                        className="mini-quota-widget"
+                                        aria-hidden="true"
+                                    >
+                                        <div className="quota-title">
+                                            <span>
+                                                <Zap
+                                                    size={14}
+                                                    strokeWidth={1.75}
+                                                />
+                                                Kuota AI
+                                            </span>
+                                            <strong>100%</strong>
+                                        </div>
+                                        <div className="quota-meter">
+                                            <i style={{ width: "86%" }} />
+                                        </div>
+                                        <small>
+                                            86 dari 100 pesan tersisa · isi
+                                            ulang otomatis 10 menit
+                                        </small>
+                                    </div>
+                                </div>
+                            </article>
                         </div>
                     </div>
                 </section>
 
                 <section
                     id="cara-kerja"
-                    className="landing-section landing-section-alt"
+                    className="landing-band landing-band-tinted"
                 >
-                    <div className="landing-container">
-                        <div className="landing-section-head">
-                            <span className="eyebrow landing-eyebrow">
-                                CARA KERJA
-                            </span>
-                            <h2>Tiga langkah sederhana menuju peluang baru.</h2>
+                    <div className="landing-wrap">
+                        <div className="band-head" data-reveal="">
+                            <span className="eyebrow-pill">CARA KERJA</span>
+                            <h2>
+                                Tiga langkah menuju
+                                <em>peluang berikutnya.</em>
+                            </h2>
                         </div>
 
-                        <ol className="landing-steps-grid">
-                            {STEPS.map(step => (
+                        <ol className="steps-rail">
+                            {WORKFLOW_STEPS.map(step => (
                                 <li
-                                    key={step.number}
-                                    className="landing-step-card"
+                                    key={step.code}
+                                    className="bezel-shell"
+                                    data-reveal=""
                                 >
-                                    <span className="landing-step-num">
-                                        {step.number}
-                                    </span>
-                                    <h3>{step.title}</h3>
-                                    <p className="muted">{step.description}</p>
+                                    <div className="bezel-core step-tile">
+                                        <span className="step-code">
+                                            {step.code}
+                                        </span>
+                                        <h3>{step.title}</h3>
+                                        <p className="muted">{step.body}</p>
+                                    </div>
                                 </li>
                             ))}
                         </ol>
                     </div>
                 </section>
 
-                <section id="contoh" className="landing-section">
-                    <div className="landing-container">
-                        <div className="landing-section-head">
-                            <span className="eyebrow landing-eyebrow">
-                                CONTOH PERCAKAPAN
-                            </span>
-                            <h2>Bingung mulai dari mana? Coba tanya ini.</h2>
+                <section id="coba-tanya" className="landing-band">
+                    <div className="landing-wrap">
+                        <div className="band-head" data-reveal="">
+                            <span className="eyebrow-pill">CONTOH TANYA</span>
+                            <h2>
+                                Pilih topik untuk langsung
+                                <em>mulai berdiskusi.</em>
+                            </h2>
                             <p className="muted">
-                                Pilih salah satu topik di bawah untuk langsung
-                                memulai sesi di ruang kerja TemuKerja AI.
+                                Klik salah satu contoh di bawah—teks pertanyaan
+                                otomatis siap dikirim saat kamu masuk ke ruang
+                                kerja.
                             </p>
                         </div>
 
-                        <div className="suggestion-grid landing-prompt-grid">
+                        <div className="prompt-bento">
                             {SAMPLE_PROMPTS.map(item => (
-                                <button
+                                <div
                                     key={item.title}
-                                    type="button"
-                                    onClick={() => handlePromptClick(item.text)}
+                                    className="bezel-shell bezel-shell-tight"
+                                    data-reveal=""
                                 >
-                                    <item.icon size={20} aria-hidden="true" />
-                                    <strong>{item.title}</strong>
-                                    <span>{item.text}</span>
-                                    <ArrowUpRight
-                                        className="suggestion-arrow"
-                                        size={17}
-                                        aria-hidden="true"
-                                    />
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
-                <section className="landing-cta-section">
-                    <div className="landing-container">
-                        <div className="landing-cta-card">
-                            <div>
-                                <span className="eyebrow landing-eyebrow">
-                                    SIAP MELANGKAH?
-                                </span>
-                                <h2>
-                                    Mulai diskusi karier pertamamu hari ini.
-                                </h2>
-                                <p className="muted">
-                                    Buat akun gratis dan eksplorasi lowongan
-                                    yang sesuai dengan keahlianmu sekarang.
-                                </p>
-                            </div>
-
-                            <div className="landing-cta-buttons">
-                                <Link
-                                    to={user ? "/chat" : "/register"}
-                                    className="primary landing-hero-primary"
-                                >
-                                    {user
-                                        ? "Lanjut ke ruang kerja"
-                                        : "Daftar gratis"}
-                                    <ArrowRight size={18} aria-hidden="true" />
-                                </Link>
-
-                                {!user && (
-                                    <Link
-                                        to="/login"
-                                        className="secondary landing-hero-secondary"
+                                    <button
+                                        type="button"
+                                        className="bezel-core prompt-tile"
+                                        onClick={() =>
+                                            handlePromptClick(item.text)
+                                        }
                                     >
-                                        Masuk
-                                    </Link>
-                                )}
-                            </div>
+                                        <span
+                                            className="prompt-tile-icon"
+                                            aria-hidden="true"
+                                        >
+                                            <item.icon
+                                                size={18}
+                                                strokeWidth={1.65}
+                                            />
+                                        </span>
+                                        <span className="prompt-tile-text">
+                                            <strong>{item.title}</strong>
+                                            <small>{item.text}</small>
+                                        </span>
+                                        <span
+                                            className="prompt-tile-arrow"
+                                            aria-hidden="true"
+                                        >
+                                            <ArrowUpRight
+                                                size={16}
+                                                strokeWidth={1.75}
+                                            />
+                                        </span>
+                                    </button>
+                                </div>
+                            ))}
                         </div>
                     </div>
                 </section>
             </main>
 
-            <footer className="landing-footer">
-                <div className="landing-container landing-footer-inner">
-                    <div className="landing-footer-brand">
-                        <Brand />
-                        <p className="muted">
-                            Asisten pencarian kerja & karier berbasis RAG untuk
-                            membantu langkah profesionalmu lebih terarah.
-                        </p>
+            <footer className="closing-band">
+                <div className="landing-wrap closing-stack">
+                    <div className="bezel-shell" data-reveal="">
+                        <div className="bezel-core closing-cta-card">
+                            <div className="closing-cta-copy">
+                                <span className="eyebrow-pill">
+                                    TEMUKERJA AI
+                                </span>
+                                <h2>
+                                    Buka ruang kerjamu dan
+                                    <em>mulai cari lowongan.</em>
+                                </h2>
+                                <p className="muted">
+                                    Gratis 100 pesan per siklus untuk pencarian
+                                    lowongan, review CV, dan simulasi wawancara.
+                                </p>
+                            </div>
+
+                            <div className="closing-cta-actions">
+                                <Link
+                                    to={user ? "/chat" : "/register"}
+                                    className="cta-pill"
+                                >
+                                    <span>
+                                        {user
+                                            ? "Buka ruang kerja"
+                                            : "Buat akun gratis"}
+                                    </span>
+                                    <span
+                                        className="cta-pill-chip"
+                                        aria-hidden="true"
+                                    >
+                                        <ArrowUpRight
+                                            size={16}
+                                            strokeWidth={1.8}
+                                        />
+                                    </span>
+                                </Link>
+
+                                {!user && (
+                                    <Link to="/login" className="cta-ghost">
+                                        Masuk ke akun
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
                     </div>
 
-                    <nav
-                        className="landing-footer-links"
-                        aria-label="Tautan akun"
-                    >
-                        <Link to="/login">Masuk</Link>
-                        <Link to="/register">Daftar</Link>
-                        <Link to="/forgot-password">Lupa password</Link>
-                        {user && <Link to="/chat">Ruang kerja</Link>}
-                    </nav>
+                    <div className="closing-footer-row">
+                        <div className="closing-brand">
+                            <Brand />
+                            <p className="muted">
+                                Asisten pencari kerja berbasis RAG dengan tautan
+                                sumber lowongan yang bisa diverifikasi langsung.
+                            </p>
+                        </div>
+
+                        <nav
+                            className="closing-links"
+                            aria-label="Tautan halaman"
+                        >
+                            <Link to="/login">Masuk</Link>
+                            <Link to="/register">Daftar</Link>
+                            <Link to="/forgot-password">Lupa password</Link>
+                            {user && <Link to="/chat">Ruang kerja</Link>}
+                        </nav>
+                    </div>
                 </div>
             </footer>
         </div>

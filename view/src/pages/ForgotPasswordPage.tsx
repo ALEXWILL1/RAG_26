@@ -194,6 +194,7 @@ export default function ForgotPasswordPage({
 
     return (
         <main className="auth-page tk-auth">
+            <div className="tk-grain" aria-hidden="true" />
             <BackgroundDecor />
 
             <section className="tk-auth-art">
@@ -205,10 +206,22 @@ export default function ForgotPasswordPage({
                     <Brand />
                 </Link>
 
-                <h1 className="tk-welcome-left">
-                    <span>Pulihkan</span>
-                    <span>aksesmu.</span>
-                </h1>
+                <div className="tk-auth-copy">
+                    <span className="eyebrow-pill">PEMULIHAN AKUN</span>
+                    <h1 className="tk-welcome-left">
+                        <span>Pulihkan</span>
+                        <em>aksesmu.</em>
+                    </h1>
+                    <p className="tk-auth-sub">
+                        Atur ulang password dengan aman—seluruh sesi lama akan
+                        otomatis dicabut saat password diperbarui.
+                    </p>
+                </div>
+
+                <Link to="/" className="auth-art-back">
+                    <ArrowLeft size={15} strokeWidth={1.7} aria-hidden="true" />
+                    Kembali ke beranda
+                </Link>
             </section>
 
             <section className="auth-form-section">
@@ -223,13 +236,14 @@ export default function ForgotPasswordPage({
                     onClick={toggleTheme}
                 >
                     {theme === "light" ? (
-                        <Moon size={20} aria-hidden="true" />
+                        <Moon size={19} strokeWidth={1.65} aria-hidden="true" />
                     ) : (
-                        <Sun size={20} aria-hidden="true" />
+                        <Sun size={19} strokeWidth={1.65} aria-hidden="true" />
                     )}
                 </button>
 
-                <div className="auth-form-wrap">
+                <div className="bezel-shell auth-bezel">
+                <div className="bezel-core auth-form-wrap">
                     <div className="auth-mobile-brand">
                         <Link
                             to="/"
@@ -318,7 +332,7 @@ export default function ForgotPasswordPage({
 
                                 <button
                                     type="submit"
-                                    className="primary auth-submit"
+                                    className="cta-pill auth-submit"
                                     disabled={busy}
                                 >
                                     {busy ? (
@@ -329,11 +343,16 @@ export default function ForgotPasswordPage({
                                         />
                                     ) : (
                                         <>
-                                            Kirim instruksi reset
-                                            <ArrowRight
-                                                size={18}
+                                            <span>Kirim instruksi reset</span>
+                                            <span
+                                                className="cta-pill-chip"
                                                 aria-hidden="true"
-                                            />
+                                            >
+                                                <ArrowRight
+                                                    size={15}
+                                                    strokeWidth={1.8}
+                                                />
+                                            </span>
                                         </>
                                     )}
                                 </button>
@@ -390,19 +409,27 @@ export default function ForgotPasswordPage({
                             <div className="auth-stack-actions">
                                 <button
                                     type="button"
-                                    className="primary auth-submit"
+                                    className="cta-pill auth-submit"
                                     onClick={() => {
                                         setStep("reset");
                                         setError("");
                                     }}
                                 >
-                                    Masukkan kode reset
-                                    <ArrowRight size={18} aria-hidden="true" />
+                                    <span>Masukkan kode reset</span>
+                                    <span
+                                        className="cta-pill-chip"
+                                        aria-hidden="true"
+                                    >
+                                        <ArrowRight
+                                            size={15}
+                                            strokeWidth={1.8}
+                                        />
+                                    </span>
                                 </button>
 
                                 <button
                                     type="button"
-                                    className="secondary auth-full-btn"
+                                    className="cta-ghost auth-full-btn"
                                     disabled={busy || resendCooldown > 0}
                                     onClick={handleResend}
                                 >
@@ -645,7 +672,7 @@ export default function ForgotPasswordPage({
 
                                 <button
                                     type="submit"
-                                    className="primary auth-submit"
+                                    className="cta-pill auth-submit"
                                     disabled={busy}
                                 >
                                     {busy ? (
@@ -656,11 +683,16 @@ export default function ForgotPasswordPage({
                                         />
                                     ) : (
                                         <>
-                                            Simpan password baru
-                                            <ArrowRight
-                                                size={18}
+                                            <span>Simpan password baru</span>
+                                            <span
+                                                className="cta-pill-chip"
                                                 aria-hidden="true"
-                                            />
+                                            >
+                                                <ArrowRight
+                                                    size={15}
+                                                    strokeWidth={1.8}
+                                                />
+                                            </span>
                                         </>
                                     )}
                                 </button>
@@ -705,15 +737,24 @@ export default function ForgotPasswordPage({
                             <div className="auth-stack-actions">
                                 <button
                                     type="button"
-                                    className="primary auth-submit"
+                                    className="cta-pill auth-submit"
                                     onClick={goToLoginAfterReset}
                                 >
-                                    Masuk sekarang
-                                    <ArrowRight size={18} aria-hidden="true" />
+                                    <span>Masuk sekarang</span>
+                                    <span
+                                        className="cta-pill-chip"
+                                        aria-hidden="true"
+                                    >
+                                        <ArrowRight
+                                            size={15}
+                                            strokeWidth={1.8}
+                                        />
+                                    </span>
                                 </button>
                             </div>
                         </>
                     )}
+                </div>
                 </div>
             </section>
         </main>
