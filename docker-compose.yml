@@ -6,6 +6,7 @@ services:
     env_file: "${RAG_ENV_FILE:-./ai/.env}"
     environment:
       SQLITE_PATH: /data/chat_history.db
+      CHROMA_PATH: "${RAG_CHROMA_PATH:-/app/db_loker}"
     ports:
       - "8000:8000"
     volumes:
