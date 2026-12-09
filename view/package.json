@@ -12,6 +12,7 @@
   "license": "ISC",
   "dependencies": {
     "lucide-react": "^1.55.0",
+    "motion": "^15.0.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-markdown": "^10.1.0"
