@@ -151,24 +151,29 @@ export default function LandingPage({
                 Lewati ke konten utama
             </a>
 
-            <header className="island-nav-shell">
-                <div className="island-nav">
-                    <Link
-                        to="/"
-                        className="brand-link"
-                        aria-label="Beranda TemuKerja AI"
-                        onClick={() => setNavOpen(false)}
-                    >
-                        <Brand />
-                    </Link>
+            <header className="site-header">
+                <div className="landing-wrap site-header-inner">
+                    <div className="site-header-left">
+                        <Link
+                            to="/"
+                            className="brand-link"
+                            aria-label="Beranda TemuKerja AI"
+                            onClick={() => setNavOpen(false)}
+                        >
+                            <Brand />
+                        </Link>
 
-                    <nav className="island-nav-links" aria-label="Navigasi utama">
-                        <a href="#kemampuan">Kemampuan</a>
-                        <a href="#cara-kerja">Cara kerja</a>
-                        <a href="#coba-tanya">Contoh tanya</a>
-                    </nav>
+                        <nav
+                            className="site-nav-links"
+                            aria-label="Navigasi utama"
+                        >
+                            <a href="#kemampuan">Kemampuan</a>
+                            <a href="#cara-kerja">Cara kerja</a>
+                            <a href="#coba-tanya">Contoh tanya</a>
+                        </nav>
+                    </div>
 
-                    <div className="island-nav-actions">
+                    <div className="site-header-actions">
                         <button
                             type="button"
                             className="icon-button theme-toggle"
@@ -195,34 +200,29 @@ export default function LandingPage({
                         </button>
 
                         {user ? (
-                            <Link to="/chat" className="cta-pill cta-pill-sm">
-                                <span>Buka ruang kerja</span>
-                                <span className="cta-pill-chip" aria-hidden="true">
-                                    <ArrowUpRight size={14} strokeWidth={1.8} />
-                                </span>
+                            <Link to="/chat" className="nav-btn-primary">
+                                Buka ruang kerja
+                                <ArrowRight
+                                    size={15}
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                />
                             </Link>
                         ) : (
                             <>
-                                <Link
-                                    to="/login"
-                                    className="island-text-link"
-                                >
+                                <Link to="/login" className="nav-btn-text">
                                     Masuk
                                 </Link>
                                 <Link
                                     to="/register"
-                                    className="cta-pill cta-pill-sm"
+                                    className="nav-btn-primary"
                                 >
-                                    <span>Buat akun</span>
-                                    <span
-                                        className="cta-pill-chip"
+                                    Buat akun
+                                    <ArrowRight
+                                        size={15}
+                                        strokeWidth={1.8}
                                         aria-hidden="true"
-                                    >
-                                        <ArrowUpRight
-                                            size={14}
-                                            strokeWidth={1.8}
-                                        />
-                                    </span>
+                                    />
                                 </Link>
                             </>
                         )}
@@ -321,14 +321,11 @@ export default function LandingPage({
 
                     <div className="landing-wrap hero-layout">
                         <div className="hero-editorial">
-                            <span className="eyebrow-pill">
-                                <span className="eyebrow-dot" aria-hidden="true" />
-                                RAG LOWONGAN · 100 PESAN GRATIS PER SIKLUS
-                            </span>
-
                             <h1>
-                                Asisten lowongan AI
-                                <em>untuk cari kerja di Indonesia.</em>
+                                Asisten lowongan{"\u00A0"}AI
+                                <span className="hero-accent-line">
+                                    untuk cari kerja di Indonesia.
+                                </span>
                             </h1>
 
                             <p className="hero-lead">
