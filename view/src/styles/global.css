@@ -2347,3 +2347,32 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Latar bagian Pencarian lowongan dan Pilih topik */
+#kemampuan,
+#coba-tanya {
+  background: #f2f2f2;
+}
+
+/* Warna judul dan deskripsi di atas latar abu-abu */
+:is(#kemampuan, #coba-tanya) .band-head {
+  color: #242120;
+  --muted: #575352;
+  --accent: #775938;
+}
+
+/* Dua kartu marun: Review CV dan Latihan Wawancara */
+#kemampuan .bento-grid > .bento-span-5 {
+  --bezel-bg: #74172b;
+  --bezel-ring: #671427;
+  --surface: #891b32;
+  --raised: #791a30;
+  --user: #581626;
+  --tint: #621428;
+  --line: #a54a5e;
+  --line-strong: #c77485;
+  --text: #fffafa;
+  --muted: #f5dfe4;
+  --accent: #ffdcba;
+  color: var(--text);
+}
