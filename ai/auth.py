@@ -1,10 +1,13 @@
 import hashlib
+import logging
 import os
 import re
 import secrets
+import smtplib
 import sqlite3
 import time
 from contextlib import contextmanager
+from email.message import EmailMessage
 from typing import Any, Iterator
 
 from argon2 import PasswordHasher
@@ -31,6 +34,11 @@ SQLITE_PATH = os.getenv("SQLITE_PATH", "chat_history.db")
 
 # Token login berlaku selama 24 jam.
 TOKEN_TTL = 24 * 60 * 60
+
+# Token reset password berlaku selama 15 menit.
+RESET_TOKEN_TTL = 15 * 60
+
+logger = logging.getLogger(__name__)
 
 hasher = PasswordHasher(
     time_cost=2,
@@ -151,6 +159,17 @@ def init_auth_db() -> None:
             reset_at BIGINT NOT NULL
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS app_password_resets (
+            token_hash VARCHAR(64) PRIMARY KEY,
+            user_id VARCHAR(32) NOT NULL,
+            expires_at BIGINT NOT NULL,
+            used_at BIGINT,
+            FOREIGN KEY (user_id)
+                REFERENCES app_users(id)
+                ON DELETE CASCADE
+        )
+        """,
     ]
 
     with _db() as cur:
@@ -177,9 +196,13 @@ def _rate_limit(
 
     now = int(time.time())
 
-    # Login: maksimal 10 percobaan per kombinasi IP/email.
-    # Register: maksimal 30 percobaan per IP.
-    limit = 10 if action == "login" else 30
+    # Login / reset: maksimal 10 percobaan; lupa password: 5; register: 30.
+    if action == "forgot_password":
+        limit = 5
+    elif action in ("login", "reset_password"):
+        limit = 10
+    else:
+        limit = 30
 
     with _db(write=True) as cur:
         _sql(
@@ -290,6 +313,99 @@ class RegisterRequest(LoginRequest):
             raise ValueError("Nama minimal 2 karakter")
 
         return value
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(
+        min_length=3,
+        max_length=254,
+    )
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value: str) -> str:
+        value = value.strip().casefold()
+
+        if not re.fullmatch(
+            r"[^\s@]+@[^\s@]+\.[^\s@]+",
+            value,
+        ):
+            raise ValueError("Format email tidak valid")
+
+        return value
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(
+        min_length=16,
+        max_length=256,
+    )
+
+    password: str = Field(
+        min_length=8,
+        max_length=128,
+    )
+
+    @field_validator("token")
+    @classmethod
+    def clean_token(cls, value: str) -> str:
+        value = value.strip()
+
+        if len(value) < 16:
+            raise ValueError("Token reset tidak valid")
+
+        return value
+
+
+def _deliver_reset_email(email: str, token: str) -> None:
+    """Mengirim tautan reset password bila SMTP dikonfigurasi."""
+
+    base_url = os.getenv(
+        "APP_PUBLIC_URL",
+        "http://localhost:5173",
+    ).rstrip("/")
+    reset_link = f"{base_url}/forgot-password?token={token}"
+
+    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    if not smtp_host:
+        logger.info(
+            "Permintaan reset password dibuat untuk %s "
+            "(SMTP_HOST belum diatur; tautan reset: %s)",
+            email,
+            reset_link,
+        )
+        return
+
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_password = os.getenv("SMTP_PASSWORD", "")
+    smtp_from = os.getenv(
+        "SMTP_FROM",
+        smtp_user or "noreply@karierai.my.id",
+    )
+
+    msg = EmailMessage()
+    msg["Subject"] = "Reset Password Akun TemuKerja AI"
+    msg["From"] = smtp_from
+    msg["To"] = email
+    msg.set_content(
+        "Halo,\n\n"
+        "Kami menerima permintaan untuk mengatur ulang password akun "
+        "TemuKerja AI kamu.\n\n"
+        f"Buka tautan berikut (berlaku 15 menit):\n{reset_link}\n\n"
+        f"Atau masukkan kode reset ini di halaman Lupa Password:\n{token}\n\n"
+        "Jika kamu tidak meminta reset password, abaikan email ini."
+    )
+
+    try:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+            if os.getenv("SMTP_STARTTLS", "true").lower() != "false":
+                server.starttls()
+            if smtp_user:
+                server.login(smtp_user, smtp_password)
+            server.send_message(msg)
+    except Exception:
+        logger.exception("Gagal mengirim email reset password ke %s", email)
 
 
 def get_current_user(
@@ -516,3 +632,144 @@ def logout(
         status_code=204,
         headers={"Cache-Control": "no-store"},
     )
+
+
+@auth_router.post("/forgot-password")
+def forgot_password(
+    data: ForgotPasswordRequest,
+    request: Request,
+    response: Response,
+):
+    _rate_limit(request, "forgot_password", data.email)
+
+    with _db() as cur:
+        _sql(
+            cur,
+            """
+            SELECT id
+            FROM app_users
+            WHERE email = ?
+            """,
+            (data.email,),
+        )
+        row = cur.fetchone()
+
+    if row is not None:
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(
+            token.encode()
+        ).hexdigest()
+        now = int(time.time())
+        expires_at = now + RESET_TOKEN_TTL
+
+        with _db(write=True) as cur:
+            _sql(
+                cur,
+                """
+                DELETE FROM app_password_resets
+                WHERE user_id = ? OR expires_at <= ?
+                """,
+                (row[0], now),
+            )
+
+            _sql(
+                cur,
+                """
+                INSERT INTO app_password_resets
+                    (token_hash, user_id, expires_at, used_at)
+                VALUES (?, ?, ?, NULL)
+                """,
+                (token_hash, row[0], expires_at),
+            )
+
+        _deliver_reset_email(data.email, token)
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+        "message": (
+            "Jika email terdaftar, tautan dan kode reset password "
+            "telah dikirim ke kotak masukmu."
+        ),
+    }
+
+
+@auth_router.post("/reset-password")
+def reset_password(
+    data: ResetPasswordRequest,
+    request: Request,
+    response: Response,
+):
+    _rate_limit(request, "reset_password")
+
+    token_hash = hashlib.sha256(
+        data.token.encode()
+    ).hexdigest()
+    now = int(time.time())
+
+    with _db(write=True) as cur:
+        _sql(
+            cur,
+            """
+            SELECT user_id, expires_at, used_at
+            FROM app_password_resets
+            WHERE token_hash = ?
+            """,
+            (token_hash,),
+        )
+        row = cur.fetchone()
+
+        if (
+            row is None
+            or row[2] is not None
+            or row[1] <= now
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Token reset tidak valid atau sudah kedaluwarsa. "
+                    "Minta tautan baru."
+                ),
+            )
+
+        user_id = row[0]
+        new_hash = hasher.hash(data.password)
+
+        _sql(
+            cur,
+            """
+            UPDATE app_users
+            SET password_hash = ?
+            WHERE id = ?
+            """,
+            (new_hash, user_id),
+        )
+
+        _sql(
+            cur,
+            """
+            UPDATE app_password_resets
+            SET used_at = ?
+            WHERE token_hash = ?
+            """,
+            (now, token_hash),
+        )
+
+        # Cabut semua sesi aktif agar login ulang dengan password baru.
+        _sql(
+            cur,
+            """
+            DELETE FROM app_auth_sessions
+            WHERE user_id = ?
+            """,
+            (user_id,),
+        )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+        "message": (
+            "Password berhasil diperbarui. "
+            "Silakan masuk dengan password barumu."
+        ),
+    }

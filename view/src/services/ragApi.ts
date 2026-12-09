@@ -198,6 +198,20 @@ export const api = {
         }
     },
 
+    forgotPassword: (email: string) =>
+        request<{ message: string }>(
+            "/auth/forgot-password",
+            "POST",
+            { email },
+        ),
+
+    resetPassword: (tokenValue: string, password: string) =>
+        request<{ message: string }>(
+            "/auth/reset-password",
+            "POST",
+            { token: tokenValue, password },
+        ),
+
     quota: () => request<Quota>("/quota"),
 
     conversations: (offset = 0, q = "") =>

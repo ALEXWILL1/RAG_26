@@ -45,6 +45,10 @@ import {
     type Quota,
     type User,
 } from "./services/ragApi";
+import { BackgroundDecor, Brand } from "./components/common/BrandDecor";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import LandingPage from "./pages/LandingPage";
+import { Link, useRouter } from "./router";
 
 const suggestions = [
     {
@@ -120,53 +124,21 @@ function initialTheme(): "light" | "dark" {
         : "light";
 }
 
-function Brand() {
-    return (
-        <div className="brand">
-            <span className="brand-mark">
-                <BriefcaseBusiness size={22} />
-            </span>
-
-            <span>
-                TemuKerja
-                <span className="brand-ai">AI</span>
-            </span>
-        </div>
-    );
-}
-
-function BackgroundDecor() {
-  return (
-    <div
-      className="tk-world tk-round-decor"
-      aria-hidden="true"
-    >
-      {Array.from({ length: 9 }, (_, i) => (
-        <span
-          key={i}
-          className={`tk-circle tk-circle-${i + 1}`}
-        />
-      ))}
-
-      <span className="tk-plus tk-plus-1">+</span>
-      <span className="tk-plus tk-plus-2">+</span>
-      <span className="tk-plus tk-plus-3">+</span>
-    </div>
-  );
-}
-
 function Auth({
+  mode,
   onSuccess,
   theme,
   toggleTheme,
   notice,
 }: {
+  mode: "login" | "register";
   onSuccess: (u: User) => void;
-  theme: string;
+  theme: "light" | "dark";
   toggleTheme: () => void;
   notice: string;
 }) {
-  const [register, setRegister] = useState(false);
+  const { navigate } = useRouter();
+  const register = mode === "register";
   const [show, setShow] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -174,6 +146,11 @@ function Auth({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+
+  useEffect(() => {
+    setError("");
+    setInfo("");
+  }, [mode]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -190,7 +167,6 @@ function Auth({
           password
         );
 
-        setRegister(false);
         setInfo("Akun berhasil dibuat. Silakan masuk.");
       }
 
@@ -209,10 +185,16 @@ function Auth({
       <BackgroundDecor />
 
       <section className="tk-auth-art">
-        <Brand />
-       <h1 className="tk-welcome-left">
-            <span>Selamat</span>
-            <span>datang.</span>
+        <Link
+          to="/"
+          className="brand-link"
+          aria-label="Kembali ke beranda TemuKerja AI"
+        >
+          <Brand />
+        </Link>
+        <h1 className="tk-welcome-left">
+          <span>Selamat</span>
+          <span>datang.</span>
         </h1>
       </section>
 
@@ -228,13 +210,19 @@ function Auth({
           onClick={toggleTheme}
         >
           {theme === "light"
-            ? <Moon size={20} />
-            : <Sun size={20} />}
+            ? <Moon size={20} aria-hidden="true" />
+            : <Sun size={20} aria-hidden="true" />}
         </button>
 
         <div className="auth-form-wrap">
           <div className="auth-mobile-brand">
-            <Brand />
+            <Link
+              to="/"
+              className="brand-link"
+              aria-label="Kembali ke beranda TemuKerja AI"
+            >
+              <Brand />
+            </Link>
           </div>
 
           <h2>{register ? "DAFTAR" : "MASUK"}</h2>
@@ -271,6 +259,7 @@ function Auth({
               <label>
                 Nama lengkap
                 <input
+                  name="name"
                   autoComplete="name"
                   value={name}
                   onChange={e => setName(e.target.value)}
@@ -286,8 +275,12 @@ function Auth({
             <label>
               Email
               <input
+                name="email"
                 type="email"
                 autoComplete="email"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 maxLength={254}
@@ -297,10 +290,22 @@ function Auth({
               />
             </label>
 
-            <label>
-              Password
+            <div className="auth-field">
+              <div className="auth-label-row">
+                <label htmlFor="auth-password">Password</label>
+                {!register && (
+                  <Link
+                    to="/forgot-password"
+                    className="auth-forgot-link"
+                  >
+                    Lupa password?
+                  </Link>
+                )}
+              </div>
               <div className="password-field">
                 <input
+                  id="auth-password"
+                  name="password"
                   type={show ? "text" : "password"}
                   autoComplete={
                     register
@@ -323,6 +328,7 @@ function Auth({
                 <button
                   type="button"
                   className="icon-button"
+                  aria-pressed={show}
                   aria-label={
                     show
                       ? "Sembunyikan password"
@@ -331,13 +337,14 @@ function Auth({
                   onClick={() => setShow(!show)}
                 >
                   {show
-                    ? <EyeOff size={18} />
-                    : <Eye size={18} />}
+                    ? <EyeOff size={18} aria-hidden="true" />
+                    : <Eye size={18} aria-hidden="true" />}
                 </button>
               </div>
-            </label>
+            </div>
 
             <button
+              type="submit"
               className="primary auth-submit"
               disabled={busy}
             >
@@ -345,11 +352,12 @@ function Auth({
                 <LoaderCircle
                   className="spin"
                   size={19}
+                  aria-hidden="true"
                 />
               ) : (
                 <>
                   {register ? "Buat akun" : "Masuk"}
-                  <ArrowRight size={18} />
+                  <ArrowRight size={18} aria-hidden="true" />
                 </>
               )}
             </button>
@@ -364,9 +372,7 @@ function Auth({
               type="button"
               disabled={busy}
               onClick={() => {
-                setRegister(!register);
-                setError("");
-                setInfo("");
+                navigate(register ? "/login" : "/register");
               }}
             >
               {register ? "Masuk" : "Daftar"}
@@ -473,10 +479,12 @@ const MessageCard = memo(function MessageCard({
 });
 
 export default function App() {
+    const { pathname, navigate } = useRouter();
     const [theme, setTheme] = useState(initialTheme);
     const [user, setUser] = useState<User | null>(null);
-    const [booting, setBooting] = useState(true);
+    const [booting, setBooting] = useState(() => hasToken());
     const [notice, setNotice] = useState("");
+    const [pendingPrompt, setPendingPrompt] = useState("");
 
     const [list, setList] = useState<Conversation[]>([]);
     const [more, setMore] = useState(false);
@@ -574,6 +582,7 @@ export default function App() {
             setNotice(
                 "Sesi berakhir. Masuk kembali untuk melanjutkan.",
             );
+            navigate("/login", { replace: true });
         };
 
         window.addEventListener(
@@ -604,7 +613,52 @@ export default function App() {
                 expired,
             );
         };
-    }, [clearSession]);
+    }, [clearSession, navigate]);
+
+    useEffect(() => {
+        const titles: Record<string, string> = {
+            "/": "TemuKerja AI — Asisten Karier & Lowongan Kerja",
+            "/login": "Masuk — TemuKerja AI",
+            "/register": "Daftar — TemuKerja AI",
+            "/forgot-password": "Lupa Password — TemuKerja AI",
+            "/chat": "Ruang Kerja — TemuKerja AI",
+        };
+        document.title = titles[pathname] ?? "TemuKerja AI";
+    }, [pathname]);
+
+    useEffect(() => {
+        if (booting) return;
+
+        const knownRoutes = new Set([
+            "/",
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/chat",
+        ]);
+
+        if (!knownRoutes.has(pathname)) {
+            navigate("/", { replace: true });
+            return;
+        }
+
+        if (user && (pathname === "/login" || pathname === "/register" || pathname === "/forgot-password")) {
+            navigate("/chat", { replace: true });
+            return;
+        }
+
+        if (!user && pathname === "/chat") {
+            navigate("/login", { replace: true });
+        }
+    }, [booting, user, pathname, navigate]);
+
+    useEffect(() => {
+        if (user && pathname === "/chat" && pendingPrompt) {
+            setText(pendingPrompt);
+            setPendingPrompt("");
+            setTimeout(() => input.current?.focus(), 0);
+        }
+    }, [user, pathname, pendingPrompt]);
 
     useEffect(() => {
         if (!user) return;
@@ -1013,6 +1067,7 @@ export default function App() {
                 setNotice(
                     "Kamu sudah keluar dari perangkat ini.",
                 );
+                navigate("/login", { replace: true });
             }
         }
     }
@@ -1030,13 +1085,36 @@ export default function App() {
         );
     }
 
+    if (pathname === "/") {
+        return (
+            <LandingPage
+                theme={theme}
+                toggleTheme={toggleTheme}
+                user={user}
+                onTryPrompt={prompt => setPendingPrompt(prompt)}
+            />
+        );
+    }
+
+    if (!user && pathname === "/forgot-password") {
+        return (
+            <ForgotPasswordPage
+                theme={theme}
+                toggleTheme={toggleTheme}
+                onResetComplete={message => setNotice(message)}
+            />
+        );
+    }
+
     if (!user) {
         return (
             <Auth
+                mode={pathname === "/register" ? "register" : "login"}
                 onSuccess={value => {
                     clearSession(true);
                     setUser(value);
                     setNotice("");
+                    navigate("/chat", { replace: true });
                 }}
                 theme={theme}
                 toggleTheme={toggleTheme}
@@ -1066,7 +1144,13 @@ export default function App() {
                 }`}
             >
                 <div className="sidebar-brand">
-                    <Brand />
+                    <Link
+                        to="/"
+                        className="brand-link"
+                        aria-label="Kembali ke beranda TemuKerja AI"
+                    >
+                        <Brand />
+                    </Link>
 
                     <button
                         className="icon-button mobile-only"
