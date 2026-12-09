@@ -367,11 +367,6 @@ export default function LandingPage({
                                 aria-label="Pratinjau ruang kerja TemuKerja AI"
                             >
                                 <div className="app-frame-bar">
-                                    <div className="app-frame-meta">
-                                        <span className="app-frame-dot" />
-                                        <span>TEMUKERJA / RUANG KERJA</span>
-                                    </div>
-
                                     <div
                                         className="app-frame-tabs"
                                         role="tablist"
@@ -510,7 +505,6 @@ export default function LandingPage({
                 <section id="kemampuan" className="landing-band">
                     <div className="landing-wrap">
                         <div className="band-head" data-reveal="">
-                            <span className="eyebrow-pill">KEMAMPUAN INTI</span>
                             <h2>
                                 Pencarian lowongan dan bimbingan karier
                                 <em>dalam satu sistem.</em>
@@ -727,7 +721,6 @@ export default function LandingPage({
                 >
                     <div className="landing-wrap">
                         <div className="band-head" data-reveal="">
-                            <span className="eyebrow-pill">CARA KERJA</span>
                             <h2>
                                 Tiga langkah menuju
                                 <em>peluang berikutnya.</em>
@@ -757,7 +750,6 @@ export default function LandingPage({
                 <section id="coba-tanya" className="landing-band">
                     <div className="landing-wrap">
                         <div className="band-head" data-reveal="">
-                            <span className="eyebrow-pill">CONTOH TANYA</span>
                             <h2>
                                 Pilih topik untuk langsung
                                 <em>mulai berdiskusi.</em>
@@ -818,9 +810,6 @@ export default function LandingPage({
                     <div className="bezel-shell" data-reveal="">
                         <div className="bezel-core closing-cta-card">
                             <div className="closing-cta-copy">
-                                <span className="eyebrow-pill">
-                                    TEMUKERJA AI
-                                </span>
                                 <h2>
                                     Buka ruang kerjamu dan
                                     <em>mulai cari lowongan.</em>
