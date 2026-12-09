@@ -195,9 +195,6 @@ function Auth({
           <Brand />
         </Link>
         <div className="tk-auth-copy">
-          <span className="eyebrow-pill">
-            {register ? "AKUN BARU" : "RUANG KERJA AI"}
-          </span>
           <h1 className="tk-welcome-left">
             <span>{register ? "Mulai langkah" : "Selamat"}</span>
             <em>{register ? "kariermu." : "datang."}</em>

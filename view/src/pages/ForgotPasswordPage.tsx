@@ -207,7 +207,6 @@ export default function ForgotPasswordPage({
                 </Link>
 
                 <div className="tk-auth-copy">
-                    <span className="eyebrow-pill">PEMULIHAN AKUN</span>
                     <h1 className="tk-welcome-left">
                         <span>Pulihkan</span>
                         <em>aksesmu.</em>
