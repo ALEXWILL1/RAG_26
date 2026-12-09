@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 
 /**
  * Lightweight IntersectionObserver scroll-reveal for elements marked [data-reveal].
- * Animates only transform & opacity via CSS; immediately reveals under reduced motion.
+ * Animates only transform & opacity via CSS; immediately reveals elements already
+ * in/above the viewport and respects prefers-reduced-motion.
  */
 export function useScrollReveal<T extends HTMLElement>() {
     const rootRef = useRef<T | null>(null);
@@ -35,12 +36,21 @@ export function useScrollReveal<T extends HTMLElement>() {
                 }
             },
             {
-                threshold: 0.12,
-                rootMargin: "0px 0px -48px 0px",
+                threshold: 0.08,
+                rootMargin: "0px 0px -32px 0px",
             },
         );
 
-        targets.forEach(el => observer.observe(el));
+        const viewportHeight = window.innerHeight || 900;
+        for (const el of targets) {
+            const rect = el.getBoundingClientRect();
+            if (rect.top < viewportHeight * 0.96) {
+                el.setAttribute("data-revealed", "true");
+            } else {
+                observer.observe(el);
+            }
+        }
+
         return () => observer.disconnect();
     }, []);
 
