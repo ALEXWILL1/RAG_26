@@ -1,0 +1,45 @@
+/* Latar abu-abu untuk Pencarian lowongan dan Pilih topik */
+#kemampuan,
+#coba-tanya {
+  background: #797572;
+}
+
+:is(#kemampuan, #coba-tanya) .band-head {
+  color: #11100f;
+  --muted: #090807;
+  --accent: #160a06;
+}
+
+/* Dua kartu marun: Review CV dan Latihan Wawancara */
+#kemampuan .bento-grid > .bento-span-5 {
+  --bezel-bg: #74172b;
+  --bezel-ring: #671427;
+  --surface: #891b32;
+  --raised: #791a30;
+  --user: #581626;
+  --tint: #621428;
+  --line: #a54a5e;
+  --line-strong: #c77485;
+  --text: #fffafa;
+  --muted: #f5dfe4;
+  --accent: #ffdcba;
+  color: var(--text);
+}
+
+/* Pita teks bergerak di bawah hero */
+.topic-divider {
+  overflow: hidden;
+  background: #60192a;
+  color: #fff0e4;
+  border-block: 1px solid #914054;
+}
+
+.topic-divider-track {
+  display: flex;
+  width: max-content;
+  padding-block: 12px;
+  white-space: pre;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+}

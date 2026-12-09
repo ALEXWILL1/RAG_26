@@ -1,3 +1,6 @@
+import TopicDivider from "./TopicDivider";
+import "../styles/landing-warna.css";
+
 import { useEffect, useState } from "react";
 import {
     ArrowRight,
@@ -501,7 +504,8 @@ export default function LandingPage({
                         </div>
                     </div>
                 </section>
-
+                
+                <TopicDivider />
                 <section id="kemampuan" className="landing-band">
                     <div className="landing-wrap">
                         <div className="band-head" data-reveal="">
