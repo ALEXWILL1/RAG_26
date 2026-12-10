@@ -4,7 +4,7 @@ import secrets
 import time
 from typing import Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 from auth import (
@@ -14,6 +14,7 @@ from auth import (
     get_current_user,
 )
 from chat_quota import ChatQuota
+from cv_analysis import CV_MESSAGE, read_cv
 
 
 logger = logging.getLogger(__name__)
@@ -159,7 +160,7 @@ class ChatInput(BaseModel):
         return value
 
 
-def create_chat_router(generate_reply: Callable):
+def create_chat_router(generate_reply: Callable, generate_cv_reply: Callable):
     api = APIRouter(tags=["Chat"])
 
     quota = ChatQuota(
@@ -320,6 +321,26 @@ def create_chat_router(generate_reply: Callable):
         data: ChatInput,
         user: dict = Depends(get_current_user),
     ):
+        return respond(data, user, generate_reply)
+
+    @api.post("/chat/cv")
+    def send_cv(
+        conversation_id: str = Form(min_length=32, max_length=32),
+        preferences: str = Form(default="", max_length=1000),
+        file: UploadFile = File(),
+        user: dict = Depends(get_current_user),
+    ):
+        data = ChatInput(conversation_id=conversation_id, message=CV_MESSAGE)
+        try:
+            return respond(
+                data,
+                user,
+                lambda _history, _message: generate_cv_reply(read_cv(file), preferences.strip()),
+            )
+        finally:
+            file.file.close()
+
+    def respond(data: ChatInput, user: dict, build_reply: Callable):
         reservation = quota.reserve(user["id"])
         finished = False
 
@@ -350,7 +371,7 @@ def create_chat_router(generate_reply: Callable):
             if history and history[0]["role"] == "model":
                 history = history[1:]
 
-            result = generate_reply(
+            result = build_reply(
                 history,
                 data.message,
             )

@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from auth import auth_router, init_auth_db
 from chat_api import create_chat_router, init_chat_db
+from cv_analysis import analyze_cv
 from retriever import (
     retrieve_relevant_jobs,
     _get_model,
@@ -201,8 +202,12 @@ def generate_reply(history, message):
     }
 
 
+def generate_cv_reply(cv, preferences):
+    return analyze_cv(cv, preferences, generate_with_provider, retrieve_relevant_jobs)
+
+
 app.include_router(
-    create_chat_router(generate_reply)
+    create_chat_router(generate_reply, generate_cv_reply)
 )
 
 

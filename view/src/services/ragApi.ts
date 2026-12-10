@@ -86,19 +86,20 @@ async function request<T>(
 ): Promise<T> {
     let response: Response;
 
+    const multipart = body instanceof FormData;
     const requestToken = token;
     const controller = new AbortController();
 
     const timeout = setTimeout(
         () => controller.abort(),
-        path === "/chat" ? 650000 : 30000,
+        ["/chat", "/chat/cv"].includes(path) ? 650000 : 30000,
     );
 
     try {
         response = await fetch(`${API_URL}${path}`, {
             method,
             headers: {
-                ...(body !== undefined
+                ...(body !== undefined && !multipart
                     ? { "Content-Type": "application/json" }
                     : {}),
                 ...(requestToken
@@ -108,7 +109,7 @@ async function request<T>(
             body:
                 body === undefined
                     ? undefined
-                    : JSON.stringify(body),
+                    : multipart ? body : JSON.stringify(body),
             cache: "no-store",
             signal: controller.signal,
         });
@@ -247,6 +248,16 @@ export const api = {
             `/conversations/${id}`,
             "DELETE",
         ),
+
+    analyzeCv(conversationId: string, file: File, preferences: string) {
+        const form = new FormData();
+        form.append("conversation_id", conversationId);
+        form.append("preferences", preferences);
+        form.append("file", file);
+        return request<{ messages: Message[]; quota: Quota }>(
+            "/chat/cv", "POST", form,
+        );
+    },
 
     chat: (
         conversation_id: string,

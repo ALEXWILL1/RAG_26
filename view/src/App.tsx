@@ -24,6 +24,7 @@ import {
     Menu,
     MessageSquare,
     Moon,
+    Paperclip,
     Pencil,
     Plus,
     Search,
@@ -50,6 +51,9 @@ import { BackgroundDecor, Brand } from "./components/common/BrandDecor";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import LandingPage from "./pages/LandingPage";
 import { Link, useRouter } from "./router";
+
+const CV_MESSAGE = "Analisis CV dan carikan lowongan yang cocok";
+const MAX_CV_BYTES = 5 * 1024 * 1024;
 
 const suggestions = [
     {
@@ -514,6 +518,7 @@ export default function App() {
 
     const [items, setItems] = useState<Message[]>([]);
     const [text, setText] = useState("");
+    const [cv, setCv] = useState<File | null>(null);
     const [quota, setQuota] = useState<Quota | null>(null);
     const [offset, setOffset] = useState(0);
     const [now, setNow] = useState(Date.now());
@@ -535,6 +540,7 @@ export default function App() {
     const dialog = useRef<HTMLDialogElement>(null);
     const bottom = useRef<HTMLDivElement>(null);
     const input = useRef<HTMLTextAreaElement>(null);
+    const cvInput = useRef<HTMLInputElement>(null);
 
     const epoch = useRef(0);
     const searchRevision = useRef(0);
@@ -569,6 +575,7 @@ export default function App() {
             setItems([]);
             setQuota(null);
             setText("");
+            setCv(null);
             setBusy(null);
             setSearch("");
             setError("");
@@ -846,6 +853,7 @@ export default function App() {
         setSelected(null);
         setItems([]);
         setText("");
+        setCv(null);
         setError("");
         setMenu(false);
 
@@ -872,6 +880,7 @@ export default function App() {
                 setSelected(data.conversation);
                 setItems(data.messages);
                 setText("");
+                setCv(null);
             }
         } catch (err) {
             if (stamp === epoch.current) {
@@ -921,11 +930,21 @@ export default function App() {
         }
     }
 
-    async function send(content = text) {
+    function selectCv(file: File | undefined) {
+        if (!file) return;
+        if (!/\.(pdf|docx)$/i.test(file.name) || file.size > MAX_CV_BYTES) {
+            setError("Pilih PDF atau Word (.docx) dengan ukuran maksimal 5 MB.");
+            return;
+        }
+        setError("");
+        setCv(file);
+    }
+
+    async function send(content = text, attachment: File | null = cv) {
         const clean = content.trim();
 
         if (
-            !clean ||
+            (attachment ? clean.length > 1000 : !clean) ||
             busy ||
             !quota ||
             quota.blocked
@@ -933,19 +952,21 @@ export default function App() {
             return;
         }
 
+        const message = attachment ? CV_MESSAGE : clean;
         const stamp = epoch.current;
         const optimisticId = `pending-${Date.now()}`;
 
         setBusy("send");
         setError("");
         setText("");
+        setCv(null);
 
         setItems(current => [
             ...current,
             {
                 id: optimisticId,
                 role: "user",
-                content: clean,
+                content: message,
                 sources: [],
                 created_at: Date.now() / 1000,
             },
@@ -956,7 +977,7 @@ export default function App() {
 
             if (!conversation) {
                 conversation = await api.create(
-                    clean.slice(0, 80),
+                    message.slice(0, 80),
                 );
 
                 if (stamp !== epoch.current) return;
@@ -965,10 +986,9 @@ export default function App() {
                 setRevision(value => value + 1);
             }
 
-            const data = await api.chat(
-                conversation.id,
-                clean,
-            );
+            const data = attachment
+                ? await api.analyzeCv(conversation.id, attachment, clean)
+                : await api.chat(conversation.id, clean);
 
             if (stamp !== epoch.current) return;
 
@@ -991,6 +1011,7 @@ export default function App() {
             );
 
             setText(clean);
+            setCv(attachment);
             setError(errorText(err));
 
             if (err instanceof ApiError && err.quota) {
@@ -1049,6 +1070,7 @@ export default function App() {
                     setSelected(null);
                     setItems([]);
                     setText("");
+                    setCv(null);
                 }
             }
 
@@ -1451,7 +1473,7 @@ export default function App() {
                                     <button
                                         key={suggestion.title}
                                         onClick={() =>
-                                            send(suggestion.text)
+                                            send(suggestion.text, null)
                                         }
                                         disabled={disabled}
                                     >
@@ -1566,19 +1588,45 @@ export default function App() {
                                 void send();
                             }}
                         >
+                            <input
+                                ref={cvInput}
+                                type="file"
+                                accept=".pdf,.docx"
+                                hidden
+                                onChange={event => {
+                                    selectCv(event.currentTarget.files?.[0]);
+                                    event.currentTarget.value = "";
+                                }}
+                            />
+                            {cv && (
+                                <div className="cv-attachment">
+                                    <FileText size={16} />
+                                    <span title={cv.name}>{cv.name}</span>
+                                    <button
+                                        type="button"
+                                        className="icon-button"
+                                        aria-label="Hapus lampiran CV"
+                                        onClick={() => setCv(null)}
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+                            )}
                             <textarea
                                 ref={input}
                                 aria-label="Tulis pesan"
                                 placeholder={
                                     quota?.blocked
                                         ? "Kuota sedang diisi ulang…"
-                                        : "Ceritakan tujuan kariermu atau cari lowongan…"
+                                        : cv
+                                          ? "Tambahkan posisi, lokasi, atau preferensi kerja (opsional)…"
+                                          : "Ceritakan tujuan kariermu atau cari lowongan…"
                                 }
                                 value={text}
                                 onChange={event =>
                                     setText(event.target.value)
                                 }
-                                maxLength={6000}
+                                maxLength={cv ? 1000 : 6000}
                                 rows={1}
                                 disabled={disabled}
                                 onKeyDown={event => {
@@ -1595,14 +1643,19 @@ export default function App() {
                             />
 
                             <div className="composer-bottom">
-                                <span>
-                                    <Sparkles size={13} />
-                                    TemuKerja Assistant
-                                </span>
+                                <button
+                                    type="button"
+                                    className="cv-upload-button"
+                                    onClick={() => cvInput.current?.click()}
+                                    disabled={disabled}
+                                >
+                                    <Paperclip size={16} />
+                                    Unggah CV
+                                </button>
 
                                 <div>
                                     <small>
-                                        {text.length > 0
+                                        {cv ? "PDF / DOCX" : text.length > 0
                                             ? `${text.length}/6000`
                                             : "Enter untuk kirim"}
                                     </small>
@@ -1610,10 +1663,11 @@ export default function App() {
                                     <button
                                         className="send-button"
                                         type="submit"
-                                        aria-label="Kirim pesan"
+                                        aria-label={cv ? "Analisis CV" : "Kirim pesan"}
+                                        title={cv ? "Analisis CV" : "Kirim pesan"}
                                         disabled={
                                             disabled ||
-                                            !text.trim()
+                                            (cv ? text.length > 1000 : !text.trim())
                                         }
                                     >
                                         {busy === "send" ? (
